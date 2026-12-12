@@ -100,6 +100,7 @@ impl Reader<'_> {
     fn i32(&mut self) -> Result<i32, String> {
         Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
     }
+    #[expect(dead_code)]
     fn i64(&mut self) -> Result<i64, String> {
         Ok(i64::from_le_bytes(self.take(8)?.try_into().unwrap()))
     }
@@ -137,12 +138,13 @@ fn read<T>(raw: &Path, name: &str, mut row: impl FnMut(&mut Reader) -> Result<T,
 
 impl DungeonTables {
     pub fn load(raw: &Path) -> Result<DungeonTables, String> {
-        let events = read(raw, "dungeon_event_C", |r| {
+        /*let events = read(raw, "dungeon_event_C", |r| {
             let start = r.i64()?;
             let n = r.len7()?;
             let maps = (0..n).map(|_| r.i32()).collect::<Result<Vec<i32>, String>>()?;
             Ok((start, maps, [i64::from(r.i32()?), i64::from(r.i32()?), i64::from(r.i32()?)]))
-        })?;
+        })?;*/
+        let events = vec![];
         let maps = read(raw, "dungeon_map_list_C", |r| {
             let id = r.i32()?;
             let (rows, cols, stars) = (r.i32()?, r.i32()?, r.i32()?);
