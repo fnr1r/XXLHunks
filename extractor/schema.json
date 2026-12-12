@@ -129,6 +129,10 @@
    [
     "IconCount",
     "int"
+   ],
+   [
+     "_stub1",
+     "int"
    ]
   ]
  },
