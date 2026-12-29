@@ -60,6 +60,18 @@ pub const LOG_OPEN_LIGHT: i32 = 13;
 const GUILD_PT: i32 = 13;
 const STARS: [i32; 3] = [14, 15, 16];
 
+#[derive(Debug, Clone)]
+pub struct DungeonEvent {
+    // cycle start of the first cycle
+    start: i64,
+    #[expect(dead_code)]
+    name: String,
+    // map ids
+    maps: Vec<i32>,
+    // phase lengths
+    phase_lengths: [i64; 3],
+}
+
 #[derive(Clone, Copy)]
 pub struct DungeonObj {
     pub kind: i32,
@@ -70,8 +82,7 @@ pub struct DungeonObj {
 
 #[derive(Default)]
 pub struct DungeonTables {
-    /// (cycle start of the first cycle, map ids, phase lengths)
-    pub events: Vec<(i64, Vec<i32>, [i64; 3])>,
+    pub events: Vec<DungeonEvent>,
     /// map -> (rows, cols, stars of each color to open it)
     pub maps: HashMap<i32, (i32, i32, i32)>,
     /// map -> (object, count)
@@ -100,7 +111,6 @@ impl Reader<'_> {
     fn i32(&mut self) -> Result<i32, String> {
         Ok(i32::from_le_bytes(self.take(4)?.try_into().unwrap()))
     }
-    #[expect(dead_code)]
     fn i64(&mut self) -> Result<i64, String> {
         Ok(i64::from_le_bytes(self.take(8)?.try_into().unwrap()))
     }
@@ -138,13 +148,14 @@ fn read<T>(raw: &Path, name: &str, mut row: impl FnMut(&mut Reader) -> Result<T,
 
 impl DungeonTables {
     pub fn load(raw: &Path) -> Result<DungeonTables, String> {
-        /*let events = read(raw, "dungeon_event_C", |r| {
+        let events = read(raw, "dungeon_event_C", |r| {
             let start = r.i64()?;
+            let name = r.string()?;
             let n = r.len7()?;
             let maps = (0..n).map(|_| r.i32()).collect::<Result<Vec<i32>, String>>()?;
-            Ok((start, maps, [i64::from(r.i32()?), i64::from(r.i32()?), i64::from(r.i32()?)]))
-        })?;*/
-        let events = vec![];
+            let phase_lengths = [i64::from(r.i32()?), i64::from(r.i32()?), i64::from(r.i32()?)];
+            Ok(DungeonEvent { start, name, maps, phase_lengths })
+        })?;
         let maps = read(raw, "dungeon_map_list_C", |r| {
             let id = r.i32()?;
             let (rows, cols, stars) = (r.i32()?, r.i32()?, r.i32()?);
@@ -197,18 +208,21 @@ impl DungeonTables {
     /// When the cycle running at `now` ends (after its Tallying).
     pub fn cycle_end(&self, now: i64) -> Option<i64> {
         let (start, ..) = self.cycle(now)?;
-        let i = self.events.iter().rposition(|e| e.0 <= now)?;
-        Some(start + self.events[i].2.iter().sum::<i64>())
+        let i = self.events.iter().rposition(|e| e.start <= now)?;
+        Some(start + self.events[i].phase_lengths.iter().sum::<i64>())
     }
 
     pub fn cycle(&self, now: i64) -> Option<(i64, Vec<i32>, i32, i64)> {
-        let i = self.events.iter().rposition(|e| e.0 <= now)?;
-        let (first, maps, phases) = &self.events[i];
+        let i = self.events.iter().rposition(|e| e.start <= now)?;
+        let event = &self.events[i];
+        let first = event.start;
+        let maps = &event.maps;
+        let phases = &event.phase_lengths;
         let length: i64 = phases.iter().sum();
         let start = first + (now - first) / length * length;
         // a later row takes over from its own start
         if let Some(next) = self.events.get(i + 1) {
-            if start >= next.0 {
+            if start >= next.start {
                 return None;
             }
         }
@@ -1449,7 +1463,12 @@ mod tests {
 
     fn tables() -> DungeonTables {
         DungeonTables {
-            events: vec![(1_787_729_400, vec![111, 112, 113], [221_400, 777_600, 210_600])],
+            events: vec![DungeonEvent {
+                start: 1_787_729_400,
+                name: "guild_but03_S0".into(),
+                maps: vec![111, 112, 113],
+                phase_lengths: [221_400, 777_600, 210_600]
+            }],
             ..Default::default()
         }
     }
