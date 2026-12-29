@@ -1001,6 +1001,18 @@
     "int"
    ],
    [
+    "stub1",
+    "bool"
+   ],
+   [
+    "stub2",
+    "bool"
+   ],
+   [
+    "stub3",
+    "bool"
+   ],
+   [
     "Wishlist",
     "bool"
    ],
